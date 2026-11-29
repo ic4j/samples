@@ -36,4 +36,4 @@
             json:
               library: Jackson
         - log:
-            message: ${body}
+            message: "Loan offer: ${body}"

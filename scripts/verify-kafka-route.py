@@ -38,6 +38,26 @@ def await_result(description, timeout, probe, processes):
     raise RuntimeError(f"Timed out waiting for {description}; see logs")
 
 
+def completed_offer(log_path, canister):
+    # Only the route's final log step emits this marker, after JSON marshaling.
+    marker = "Loan offer: "
+    for line in log_path.read_text().splitlines():
+        if marker not in line:
+            continue
+        try:
+            offer = json.loads(line.split(marker, 1)[1])
+        except json.JSONDecodeError:
+            continue  # The process may still be writing the line.
+        if (isinstance(offer, dict)
+                and offer.get("applicationid") == LOAN["id"]
+                and offer.get("providername") == "Loan Provider"
+                and offer.get("providerid") == canister
+                and offer.get("apr") == 3.14
+                and type(offer.get("created")) is int):
+            return offer
+    return None
+
+
 def stop(process):
     if process.poll() is None:
         process.terminate()
@@ -152,7 +172,11 @@ camel.main.routes-include-pattern=routes/kafka-ic-route.camel.yaml
                 or not re.search(r'\bprovidername\s*=\s*"Loan Provider"', result)
                 or f'principal "{canister}"' not in result):
             raise RuntimeError(f"Unexpected LoanProvider result: {result}")
-        print("PASS: one Kafka record committed, zero lag; getOffers returned one Loan Provider offer")
+        response = await_result(
+            "completed route JSON offer", 30,
+            lambda: completed_offer(reports / "sample.log", canister), processes)
+        (reports / "offer.json").write_text(json.dumps(response, indent=2) + "\n")
+        print("PASS: one Kafka record committed, zero lag; getOffers and final JSON offer verified")
 
 
 if __name__ == "__main__":

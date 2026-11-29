@@ -143,6 +143,8 @@ jobs:
         run: bash scripts/build-ci-samples.sh
       - run: bash scripts/install-ci-icp-tools.sh
       - run: bash scripts/install-ci-kafka.sh
+      - name: Test Kafka response verification
+        run: python3 -m unittest discover -s scripts -p 'test_verify_kafka_route.py'
       - name: Verify file to Kafka to local LoanProvider
         env:
           KAFKA_REPORTS: ${{ runner.temp }}/kafka-reports
